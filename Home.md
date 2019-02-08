@@ -1,0 +1,213 @@
+# Welcome to the Linux kernel's multi color element LED wiki!
+
+This wiki aims to help on defining Linux kernel's multi color element LED support.
+
+Following interfaces would need to be defined:
+- Kernel-userspace interface for applications to use
+- Kernel-devicetree interfaces for device manufacturers to use
+- Kernel-driver interfaces for device driver writers to use
+
+It has been agreed to proceed to first define kernel-userspace interface and once that is done then work on internals of kernel and devicetree solution.
+
+# Requirements
+
+Requirements set by LED subsystem maintainers:
+
+Pavel Machek:
+https://www.spinics.net/lists/linux-leds/msg11024.html
+```
+Requirements for RGB LED interface:
+
+1) Userspace should be able to set the white color
+
+2) Userspace should be able to arbitrary color from well known list
+and it should approximately match what would CRT, LCD or OLED monitor
+display. Color list is for example here:
+
+	 https://www.rapidtables.com/web/color/RGB_Color.html
+
+    2a) LEDs probably slightly change color as they age. That's out of
+    scope, unless the variation is much greater than on monitors.
+
+    3a) Manufacturing differences cause small color variation. Again,
+    that's out of scope, unless the variation is much greater than on
+    monitors.
+
+Nice to have features:
+
+3) Full range of available colors/intensities should be available to
+userspace
+
+4) Interface should work well with existing triggers
+
+5) It would be nice if userland knew how many lumens are produced at
+each wavelength for each setting (again, minus aging and manufacturing
+variations).
+
+6) Complexity of math in kernel should be low, and preferably it
+should be integer or fixed point
+
+Problems:
+
+a) RGB LEDs are usually not balanced. Setting 100% PWM on
+red/green/blue channels will result in nothing close to white
+light. In fact, to get white light on N900, blue and green channel's
+PWM needs to be set pretty low, as in 5%.
+
+b) LED class does not define any relation between "brightness" in
+sysfs and ammount of light in lumens. Some drivers use close to linear
+relation, some use exponential relation. Human eyes percieve logarithm
+of lumens. RGB color model uses even more complex function.
+
+	   https://en.wikipedia.org/wiki/Gamma_correction
+	   #Windows, Mac, sRGB and TV/video standard gammas
+	   https://en.wikipedia.org/wiki/SRGB#Specification_of_the_transformation
+
+c) Except for white LEDs, LEDs are basically sources of single
+wavelength of light, while CRTs and LCDs produce broader
+spectrums.
+
+d) RG, RGBW and probably other LED combinations exist.
+
+e) Not all "red" LEDs will produce same wavelength. Similar
+differences will exist for other colors.
+
+f) We have existing RGB LEDs represented as three separate
+monochromatic LEDs in sysfs.
+```
+
+# Problems identified
+
+## Multi color element leds
+
+LEDs come with multiple different models. While most commonly you might have single color led, red-green-blue leds are somewhat common with two-color leds perhaps coming as a next majority.
+
+When looking what kind of LED color element combinaties there are here is an example list from digikey:
+- red, green, blue
+- red, green, blue, amber
+- red, green, blue, white
+- red, green, blue, white - cool
+- red, green, blue, white - neutral
+- red, green, blue, white - warm
+- red, orange
+- purple, ultraviolet
+- amber, blue
+- amber, blue, cyan, green, red, violet, white - cool
+- amber, blue, green
+- amber, green, blue
+- and then lots of single special colors 
+
+LEDs come with multiple variant luminances for each color and they are non-balanced.
+
+## Multi ways of controlling LEDs
+
+### GPIO hardware interface
+
+With GPIO hardware interface each color element within LED is on/off. Hardware engineer tunes up the LEDs with an example resistors in the hardware design to get expected colors for particular design.
+
+In example with red-green LED one might get:
+- red=0, green=0 -> "black" or rather LED is not lit (off)
+- red=0, green=1 -> "green"
+- red=1, green=0 -> "red"
+- red=1, green=1 -> "orange"
+
+### PWM controller controlled LEDs
+
+With PWM controller controlled LEDs hardware designed has decided to use processor's integrated generic PWM controller. With PWM controller one sets duty cycle (on/off durations) for separate LED color elements. With fast enough refresh rate human eye is not able to see fast blinking instead eye notices change of color intensity changing for different color elements within a LED. Depending on LED model actual color perceived by human eye is highly different.
+
+### Special purpose LED controllers
+
+There are several brands and models and techniques how special purpose LED controllers work.
+
+Examples in discussion has been:
+- Texas Instruments LP503x series (LP5036/30/24/18)
+  - http://www.ti.com/product/LP5036
+  - https://www.spinics.net/lists/linux-leds/msg10970.html
+- Motorola CPCAP
+  - Custom PMIC with LED support
+  - https://www.spinics.net/lists/linux-leds/msg10971.html
+
+# Proposals for kernel-userspace interface
+
+## Vesa's proposal
+
+Date: Sat, 19 Jan 2019 21:11:01 +0200
+- https://www.spinics.net/lists/linux-leds/msg10945.html
+
+Current set of concepts:
+- brightness-model: hardware, onoff, linear
+  - could be extended in future with other modes like hsv if wanted
+- From user space point-of-view atomic changes for color elements and brightness.
+
+Sysfs interfaces:
+- brightness_model: Change of brightness model on the fly. Similar if as trigger selection.
+- color: configuring all color element values as array of values with support for optional brightness entry as last value.
+- color_names: information for user space about color element values in 'color' array.
+- max_color: information for user space about maximum values for entries in 'color' array.
+
+From https://github.com/vesajaaskelainen/linux/commit/627f38bb78cebc694b8e6d735fb088c87925435d:
+```
+From user space multi color element LEDs can be configured using sysfs entries:
+
+      - brightness_model : current brightness model.
+
+  		<brightness model option> ...
+ 		with "[" and "]" around selected mode.
+
+      - color : current multi color element values with encoding:
+
+  		<color element value> ... [<brightness value]
+
+  		All color element values can be changed at once and optionally
+ 		to set new brigthness value.
+ 		Reading the sysfs entry provides current settings in use
+ 		without brightness value.
+
+      - color_names : names for multi color elements with encoding:
+
+  		<color element name> ...
+
+  		Lists all color element names.
+
+      - max_color : maximul values for multi color elements with encoding:
+
+  		<color element value> ...
+
+  		Lists all color element maximum values.
+
+  Multi color element LEDs support also triggers as thru control of brightness.
+```
+
+Example usage:
+
+```
+$ cd /sys/class/leds/status
+
+$ ls
+brightness        brightness_model  color             color_names device            max_brightness    max_color         power subsystem         trigger           uevent
+
+$ cat brightness_model
+hardware [onoff] linear
+$ cat color_names
+red green blue
+$ cat max_color
+255 255 255
+$ cat brightness
+0
+
+# Setting up color to not so bright purple with brightness set to 255
+$ echo "32 0 32 255" > color
+
+# Setting up color to a bit brighter purple with brightness
+$ echo "128 0 128 255" > color
+
+# Activate heartbeat blinking
+$ echo "heartbeat" > trigger
+
+# Now led is blinking with purple color
+
+# Change color to green
+$ echo "0 255 0" > color
+
+# Now led is blinking with green color
+```
