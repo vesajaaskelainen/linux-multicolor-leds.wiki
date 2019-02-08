@@ -11,7 +11,7 @@ It has been agreed to proceed to first define kernel-userspace interface and onc
 
 # Requirements
 
-Requirements set by LED subsystem maintainers:
+## Requirements set by LED subsystem maintainers
 
 Pavel Machek:
 https://www.spinics.net/lists/linux-leds/msg11024.html
@@ -127,6 +127,14 @@ Examples in discussion has been:
   - Custom PMIC with LED support
   - https://www.spinics.net/lists/linux-leds/msg10971.html
 
+## Atomical LED color changes
+
+In embedded systems it is possible for actual CPU's to be slow, system load to be high, or other high priority activities happening so that userspace<->kernel operations to control LED color can take time.
+
+If color change is not "atomic" transitional color artifacts can be perceived.
+
+https://www.spinics.net/lists/linux-leds/msg10821.html
+
 # Proposals for kernel-userspace interface
 
 ## Vesa's proposal
@@ -210,4 +218,80 @@ $ echo "heartbeat" > trigger
 $ echo "0 255 0" > color
 
 # Now led is blinking with green color
+```
+
+## Dan's proposal
+
+Date: Wed, 30 Jan 2019 12:30:05 -0600
+- https://www.spinics.net/lists/linux-leds/msg11015.html
+
+```
+What:		/sys/class/leds/<led>/color/sync_enable
+Date:		January 2019
+KernelVersion:	5.0
+Contact:	Dan Murphy <dmurphy@xxxxxx>
+Description:	read/write
+		Writing a 1 to this file will enable the sychronization of all
+		the defined color LEDs within the LED node.  Writing a 0 to
+		this file will disable syncing.
+
+What:		/sys/class/leds/<led>/color/sync
+Date:		January 2019
+KernelVersion:	5.0
+Contact:	Dan Murphy <dmurphy@xxxxxx>
+Description:	write only
+		Writing a 1 to this file while sync_enable is set to 1 will
+		synchronize all defined LEDs within the LED node.  All LEDs
+		defined will be configured based on the brightness that has
+		been requested.
+
+		If sync_enable is set to 0 then writing a 1 to sync has no
+		affect on the LEDs.
+
+What:		/sys/class/leds/<led>/color/<led color>
+Date:		January 2019
+KernelVersion:	5.0
+Contact:	Dan Murphy <dmurphy@xxxxxx>
+Description:	read/write
+		These files are dynamically created based on the colors defined
+		by the registrar of the class.
+		The led color(s) can be but not limited to red, green, blue,
+		white, amber and violet.  If sync is enabled then writing the
+		brightness value of the LED is deferred until a 1 is
+		written to /sys/class/leds/<led>/color/sync.  If syncing is
+		disabled then the LED brightness value will be written
+		immediately to the LED driver.
+
+		The value of the color is from 0 to
+		/sys/class/leds/<led>/max_brightness.
+```
+
+Example usage:
+```
+$ cd /sys/class/leds/<led>
+
+# Without sychronization mode enabled changes are instant:
+
+# Changes LED color to red:
+$ echo 255 > color/red
+
+# Changes LED color to orangish
+$ echo 255 > color/green
+
+# Enabling sychronization mode:
+$ echo 1 > color/sync_enable
+
+# Change LED color "atomically" to blue:
+$ echo 0 > color/red
+$ echo 0 > color/green
+$ echo 255 > color/blue
+$ echo 1 > color/sync
+
+Change LED color "atomically" to green:
+$ echo 255 > color/green
+$ echo 0 > color/blue
+$ echo 1 > color/sync
+
+# Disabling sychronization mode:
+$ echo 0 > color/sync_enable
 ```
