@@ -135,6 +135,11 @@ If color change is not "atomic" transitional color artifacts can be perceived.
 
 https://www.spinics.net/lists/linux-leds/msg10821.html
 
+## Perceived color accuracy/calibration
+
+Idea of usage of ICC profiles to defining LED behavior within user space and then setting converted color to sysfs interface:
+- https://www.spinics.net/lists/linux-leds/msg10856.html
+
 # Proposals for kernel-userspace interface
 
 ## Vesa's proposal
