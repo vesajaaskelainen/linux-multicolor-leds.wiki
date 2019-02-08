@@ -292,7 +292,7 @@ $ echo 0 > color/green
 $ echo 255 > color/blue
 $ echo 1 > color/sync
 
-Change LED color "atomically" to green:
+# Change LED color "atomically" to green:
 $ echo 255 > color/green
 $ echo 0 > color/blue
 $ echo 1 > color/sync
