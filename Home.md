@@ -227,48 +227,74 @@ $ echo "0 255 0" > color
 
 ## Dan's proposal
 
-Date: Wed, 30 Jan 2019 12:30:05 -0600
-- https://www.spinics.net/lists/linux-leds/msg11015.html
+Date: Fri, 8 Feb 2019 14:30:33 +0000 (08:30 -0600)
+- http://git.ti.com/gitweb/?p=ti-analog-linux-kernel/dmurphy-analog.git;a=blob;f=Documentation/ABI/testing/sysfs-class-led-multicolor;h=45629199791285200e3775fc0b4dde1dfebb130f;hb=ce08183aa24edc0d883550339eef93fd72b4ac45
+- http://git.ti.com/gitweb/?p=ti-analog-linux-kernel/dmurphy-analog.git;a=blob;f=Documentation/leds/leds-class-multicolor.txt;h=357f045a826aac71d65704891c18e7fb31e5cb9b;hb=refs/heads/multicolor_class
 
 ```
-What:		/sys/class/leds/<led>/color/sync_enable
+What:		/sys/class/leds/<led>/colors/sync_enable
 Date:		January 2019
 KernelVersion:	5.0
-Contact:	Dan Murphy <dmurphy@xxxxxx>
+Contact:	Dan Murphy <dmurphy@ti.com>
 Description:	read/write
-		Writing a 1 to this file will enable the sychronization of all
-		the defined color LEDs within the LED node.  Writing a 0 to
-		this file will disable syncing.
+		Writing a 1 to this file will enable the synchronization of all
+		the defined color LEDs within the LED node.  Brightness values
+		for each LED will be stored and written when sync is set to 1.
+		Writing a 0 to this file will disable syncing and allow
+		individual control of the LEDs brightness settings.
 
-What:		/sys/class/leds/<led>/color/sync
+What:		/sys/class/leds/<led>/colors/sync
 Date:		January 2019
 KernelVersion:	5.0
-Contact:	Dan Murphy <dmurphy@xxxxxx>
+Contact:	Dan Murphy <dmurphy@ti.com>
 Description:	write only
 		Writing a 1 to this file while sync_enable is set to 1 will
-		synchronize all defined LEDs within the LED node.  All LEDs
-		defined will be configured based on the brightness that has
-		been requested.
+		write the current brightness values to all defined LEDs within
+		the LED node.  All LEDs defined will be configured based
+		on the brightness that has been requested.
 
 		If sync_enable is set to 0 then writing a 1 to sync has no
 		affect on the LEDs.
 
-What:		/sys/class/leds/<led>/color/<led color>
+What:		/sys/class/leds/<led>/colors/<led_color>/brightness
 Date:		January 2019
 KernelVersion:	5.0
-Contact:	Dan Murphy <dmurphy@xxxxxx>
+Contact:	Dan Murphy <dmurphy@ti.com>
 Description:	read/write
-		These files are dynamically created based on the colors defined
-		by the registrar of the class.
-		The led color(s) can be but not limited to red, green, blue,
-		white, amber and violet.  If sync is enabled then writing the
-		brightness value of the LED is deferred until a 1 is
-		written to /sys/class/leds/<led>/color/sync.  If syncing is
+		The led_color directory is dynamically created based on the
+		colors defined by the registrar of the class.
+		The led_color can be but not limited to red, green, blue,
+		white, amber, yellow and violet.  Drivers can also declare a
+		LED color for presentation.  There is one directory per color
+		presented.  The brightness file is created under each
+		led_color directory and controls the individual LED color
+		setting.
+
+		If sync is enabled then	writing the brightness value of the LED
+		is deferred until a 1 is written to
+		/sys/class/leds/<led>/color/sync.  If syncing is
 		disabled then the LED brightness value will be written
 		immediately to the LED driver.
 
 		The value of the color is from 0 to
-		/sys/class/leds/<led>/max_brightness.
+		/sys/class/leds/<led>/colors/<led_color>/max_brightness.
+
+What:		/sys/class/leds/<led>/colors/<led_color>/max_brightness
+Date:		January 2019
+KernelVersion:	5.0
+Contact:	Dan Murphy <dmurphy@ti.com>
+Description:	read only
+		Maximum brightness level for the LED color, default is
+		255 (LED_FULL).
+
+		If the LED does not support different brightness levels, this
+		should be 1.
+
+What:		/sys/class/leds/<led>/brightness_model
+Date:		January 2019
+KernelVersion:	5.0
+Contact:	Jacek Anaszewski <j.anaszewski@samsung.com>
+Description:	read/write
 ```
 
 Example usage:
@@ -278,25 +304,25 @@ $ cd /sys/class/leds/<led>
 # Without sychronization mode enabled changes are instant:
 
 # Changes LED color to red:
-$ echo 255 > color/red
+$ echo 255 > colors/red/brightness
 
 # Changes LED color to orangish
-$ echo 255 > color/green
+$ echo 255 > colors/green/brightness
 
 # Enabling sychronization mode:
-$ echo 1 > color/sync_enable
+$ echo 1 > colors/sync_enable
 
 # Change LED color "atomically" to blue:
-$ echo 0 > color/red
-$ echo 0 > color/green
-$ echo 255 > color/blue
-$ echo 1 > color/sync
+$ echo 0 > colors/red/brightness
+$ echo 0 > colors/green/brightness
+$ echo 255 > colors/blue/brightness
+$ echo 1 > colors/sync
 
 # Change LED color "atomically" to green:
-$ echo 255 > color/green
-$ echo 0 > color/blue
-$ echo 1 > color/sync
+$ echo 255 > colors/green/brightness
+$ echo 0 > colors/blue/brightness
+$ echo 1 > colors/sync
 
 # Disabling sychronization mode:
-$ echo 0 > color/sync_enable
+$ echo 0 > colors/sync_enable
 ```
