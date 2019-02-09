@@ -140,6 +140,12 @@ https://www.spinics.net/lists/linux-leds/msg10821.html
 Idea of usage of ICC profiles to defining LED behavior within user space and then setting converted color to sysfs interface:
 - https://www.spinics.net/lists/linux-leds/msg10856.html
 
+## Triggering uses maximum brightness
+
+If one wants to have dimmed led one need to adjust red,green and blue values instead of changing brightness with "brightness" as trigger like heartbeat would then set it to 0 and 255 depending on state.
+
+More logical approach would be to set color and brightness and then triggering would respect the brightness and use that for ON state. Perhaps triggering should not change visible value in sysfs at all and adjust only internal brightness value used in calculations.
+
 # Proposals for kernel-userspace interface
 
 ## Vesa's proposal
